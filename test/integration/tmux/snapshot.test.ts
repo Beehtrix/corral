@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { TmuxClient, TmuxNotFoundError } from '../../../src/tmux/client';
 import { withTmux } from '../../helpers/tmux';
@@ -40,22 +43,24 @@ describe('TmuxClient snapshot', () => {
     );
   });
 
-  // Regression for #5: under LANG=C, tmux 3.6a prints the field separator as '_' unless
-  // the client passes -u. Verified by removing -u from TmuxClient: this test fails.
+  // Regression for #5: under LANG=C, tmux 3.4 rewrites non-ASCII characters in its
+  // output as '_' (a `café` path becomes `caf_`) unless the client passes -u.
+  // Removing -u from TmuxClient makes this test fail on tmux 3.4.
   it('parses a snapshot under LANG=C', async () => {
     const prev = { LANG: process.env.LANG, LC_ALL: process.env.LC_ALL, LC_CTYPE: process.env.LC_CTYPE };
+    const dir = mkdtempSync(join(tmpdir(), 'corral-caf\u00e9-'));
     process.env.LANG = 'C';
     process.env.LC_ALL = 'C';
     delete process.env.LC_CTYPE;
     try {
       await withTmux(async (c) => {
-        await c.run(['new-session', '-d', '-s', 'lang-c', '-c', '/tmp']);
+        await c.run(['new-session', '-d', '-s', 'lang-caf\u00e9', '-c', dir]);
         const snap = await vi.waitFor(
           async () => {
             const s = await c.snapshot();
             expect(s.sessions).toHaveLength(1);
-            expect(s.sessions[0].name).toBe('lang-c');
-            expect(s.panes[0]?.currentPath).toBe('/tmp');
+            expect(s.sessions[0].name).toBe('lang-caf\u00e9');
+            expect(s.panes[0]?.currentPath).toBe(dir);
             return s;
           },
           { timeout: 5000, interval: 50 },
@@ -64,6 +69,7 @@ describe('TmuxClient snapshot', () => {
         expect(snap.panes.length).toBeGreaterThanOrEqual(1);
       });
     } finally {
+      rmSync(dir, { recursive: true, force: true });
       for (const [k, v] of Object.entries(prev)) {
         if (v === undefined) delete process.env[k];
         else process.env[k] = v;

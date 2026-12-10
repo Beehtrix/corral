@@ -27,9 +27,11 @@ Node 22 is required: run `nvm use` (`.nvmrc`). vitest fails on Node 18, which ma
 
 ## Invariants
 - Integration tests use a private tmux socket (`test/helpers/tmux.ts`) and must never touch the user's tmux server.
-- The tmux client always passes `-u`. On tmux 3.6a under a non-UTF-8 locale (`LANG=C`), without `-u` tmux
-  prints the U+001F separator (and TAB) as `_`, and parsing breaks. CI still sets `LANG=C.UTF-8`;
-  `test/integration/tmux/snapshot.test.ts` covers `LANG=C`.
+- The tmux client always passes `-u`. Under a non-UTF-8 locale (`LANG=C`) tmux 3.4 rewrites non-ASCII
+  characters in its output as `_`, so a `café` path is listed as `caf_`; `-u` keeps the bytes. The
+  field separator is unaffected: tmux 3.4 prints U+001F as the text `\037` in that locale, and
+  `parsePanes` handles that. CI sets `LANG=C.UTF-8`; `test/integration/tmux/snapshot.test.ts` covers
+  `LANG=C` with a non-ASCII path.
 - Never edit the user's `~/.tmux.conf` or global Claude/Codex config. Agent hooks are injected per launch
   (`--settings`, `-c notify=...`).
 - `package.json` `contributes` and the code must agree: command IDs, `when` clauses, context keys, setting
