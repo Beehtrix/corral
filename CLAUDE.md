@@ -30,8 +30,10 @@ Node 22 is required: run `nvm use` (`.nvmrc`). vitest fails on Node 18, which ma
 - The tmux client always passes `-u`. Under a non-UTF-8 locale (`LANG=C`) tmux 3.4 rewrites non-ASCII
   characters in its output as `_`, so a `café` path is listed as `caf_`; `-u` keeps the bytes. The
   field separator is unaffected: tmux 3.4 prints U+001F as the text `\037` in that locale, and
-  `parsePanes` handles that. CI sets `LANG=C.UTF-8`; `test/integration/tmux/snapshot.test.ts` covers
-  `LANG=C` with a non-ASCII path.
+  `parsePanes` handles that. tmux 3.6a rewrites non-ASCII the same way and also writes U+001F as
+  `_` without `-u`; with `-u` the separator is the raw byte. CI sets `LANG=C.UTF-8`;
+  `test/integration/tmux/snapshot.test.ts` covers `LANG=C` with a non-ASCII path, checked on 3.4
+  and on 3.6a built from source.
 - Never edit the user's `~/.tmux.conf` or global Claude/Codex config. Agent hooks are injected per launch
   (`--settings`, `-c notify=...`).
 - `package.json` `contributes` and the code must agree: command IDs, `when` clauses, context keys, setting
